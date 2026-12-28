@@ -35,4 +35,6 @@ where `vcToolsVersion` is read from `<VS install path>\VC\Auxiliary\Build\Micros
 
 ## CI / testing
 
-There are no unit tests. The CI workflow (`.github/workflows/ci.yaml`) tests the action end-to-end by running it on `windows-latest` (x86, x64) and `windows-11-arm` (arm64) and verifying the assembler binary is discoverable in PATH afterward. Testing locally requires a Windows machine with Visual Studio installed.
+There are no unit tests. The CI workflow (`.github/workflows/ci.yaml`) tests the action end-to-end by running it on `windows-2022` and `windows-2025` (x86, x64) and `windows-11-arm` (arm64) and verifying the assembler binary is discoverable in PATH afterward. It also fails if the committed `dist/index.js` does not match a fresh build. Testing locally requires a Windows machine with Visual Studio installed.
+
+The actions used by the workflows are locked in `.github/workflows/actions.lock`. Run `gh actions-lock` after changing any `uses:` line.
