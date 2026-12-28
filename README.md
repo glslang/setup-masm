@@ -11,7 +11,7 @@ This action helps set up MASM into the PATH for later usage in your GitHub Actio
 Add the following step to your workflow:
 
 ```yaml
-- uses: glslang/setup-masm@v1.4
+- uses: glslang/setup-masm@v1.5
 ```
 
 ## Runner compatibility
@@ -58,7 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: microsoft/setup-msbuild@v3
-      - uses: glslang/setup-masm@v1.4
+      - uses: glslang/setup-masm@v1.5
         with:
           vs-architecture: 'x86'
 ```
