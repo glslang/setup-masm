@@ -46,7 +46,7 @@ Script meanings:
 - `npm run pack` bundles `src/main.ts` into `dist/index.js` with esbuild.
 - `npm run all` runs both build and pack.
 
-Because this is a JavaScript action, include the regenerated `dist/index.js` when source changes affect runtime behavior.
+Because this is a JavaScript action, include the regenerated `dist/index.js` when source or dependency changes affect it. CI fails when the committed bundle is out of date. That includes Dependabot pull requests that bump a bundled dependency: check out the branch, run `npm ci && npm run all`, and push the new `dist/index.js`.
 
 ## Validation
 
@@ -54,11 +54,15 @@ Run `npm run all` before submitting changes.
 
 Functional validation requires Windows runners with Visual Studio installed. The CI matrix exercises:
 
-- `x86` on `windows-latest`, expecting `ml.exe`.
-- `x64` on `windows-latest`, expecting `ml64.exe`.
+- `x86` on `windows-2022` and `windows-2025`, expecting `ml.exe`.
+- `x64` on `windows-2022` and `windows-2025`, expecting `ml64.exe`.
 - `arm64` on `windows-11-arm`, expecting `armasm64.exe`.
 
 If you cannot run Windows validation locally, say so clearly in your handoff and rely on CI for full action behavior.
+
+## Workflow Dependencies
+
+The actions used in `.github/workflows` are locked to exact commits in `.github/workflows/actions.lock`, and a run fails if an action is missing from it. After adding or changing a `uses:` line, run `gh actions-lock` (`gh extension install github/gh-actions-lock`) and commit the result. Dependabot updates the lockfile in its own pull requests.
 
 ## Coding Style
 
