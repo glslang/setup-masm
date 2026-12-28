@@ -1,9 +1,8 @@
 import * as core from '@actions/core'
 import * as exec from '@actions/exec'
-import type { ExecOptions } from '@actions/exec'
-import * as fs from 'fs'
-import * as path from 'path'
 import * as io from '@actions/io'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
 
 const IS_WINDOWS = process.platform === 'win32'
 const VS_VERSION = core.getInput('vs-version') || 'latest'
@@ -11,18 +10,22 @@ const VSWHERE_PATH = core.getInput('vswhere-path')
 const ALLOW_PRERELEASE = core.getInput('vs-prerelease') || 'false'
 const VS_ARCHITECTURE = core.getInput('vs-architecture') || 'x64'
 
-// Use let for mutable variables
-let vswhereExec = '-products * -requires Microsoft.Component.MSBuild -property installationPath -latest '
+const vswhereArgs = [
+  '-products', '*',
+  '-requires', 'Microsoft.Component.MSBuild',
+  '-property', 'installationPath',
+  '-latest'
+]
 
 if (ALLOW_PRERELEASE === 'true') {
-  vswhereExec += ' -prerelease '
+  vswhereArgs.push('-prerelease')
 }
 
 if (VS_VERSION !== 'latest') {
-  vswhereExec += `-version "${VS_VERSION}" `
+  vswhereArgs.push('-version', VS_VERSION)
 }
 
-core.debug(`Execution arguments: ${vswhereExec}`)
+core.debug(`Execution arguments: ${vswhereArgs.join(' ')}`)
 
 async function run(): Promise<void> {
   try {
@@ -65,46 +68,50 @@ async function run(): Promise<void> {
 
     core.debug(`Full tool exe: ${vswhereToolExe}`)
 
-    let foundToolPath = ''
-    const options: ExecOptions = {
-      listeners: {
-        stdout: (data: Buffer) => {
-          const installationPath = data.toString().trim()
-          core.debug(`Found installation path: ${installationPath}`)
+    // wait for vswhere to exit before using its output, so that the output is
+    // complete and any error below reaches the catch block
+    const { stdout } = await exec.getExecOutput(`"${vswhereToolExe}"`, vswhereArgs)
+    const installationPath = stdout.trim()
+    core.debug(`Found installation path: ${installationPath}`)
 
-          const vcToolsVersion = (
-            fs.readFileSync(`${installationPath}\\VC\\Auxiliary\\Build\\Microsoft.VCToolsVersion.default.txt`)
-              .toString()
-              .trim()
-          )
-
-          const asmExeName =
-            VS_ARCHITECTURE == 'x64'
-              ? 'ml64.exe'
-              : VS_ARCHITECTURE == 'arm64'
-                ? 'armasm64.exe'
-                : 'ml.exe';
-          const toolPath = path.join(
-            installationPath,
-            `VC\\Tools\\MSVC\\${vcToolsVersion}\\bin\\Host${VS_ARCHITECTURE}\\${VS_ARCHITECTURE}\\${asmExeName}`
-          )
-          core.debug(`Checking for path: ${toolPath}`)
-          if (fs.existsSync(toolPath)) {
-            foundToolPath = toolPath
-          }
-        }
-      }
+    if (!installationPath) {
+      core.setFailed('Unable to find MASM.')
+      return
     }
 
-    await exec.exec(`"${vswhereToolExe}" ${vswhereExec}`, [], options)
+    const vcToolsVersionFile = path.join(
+      installationPath,
+      'VC\\Auxiliary\\Build\\Microsoft.VCToolsVersion.default.txt'
+    )
 
-    if (!foundToolPath) {
+    if (!fs.existsSync(vcToolsVersionFile)) {
+      core.setFailed(
+        `Unable to find MASM. ${installationPath} does not have the C++ build tools installed.`
+      )
+      return
+    }
+
+    const vcToolsVersion = fs.readFileSync(vcToolsVersionFile, 'utf8').trim()
+
+    const asmExeName =
+      VS_ARCHITECTURE == 'x64'
+        ? 'ml64.exe'
+        : VS_ARCHITECTURE == 'arm64'
+          ? 'armasm64.exe'
+          : 'ml.exe'
+    const toolPath = path.join(
+      installationPath,
+      `VC\\Tools\\MSVC\\${vcToolsVersion}\\bin\\Host${VS_ARCHITECTURE}\\${VS_ARCHITECTURE}\\${asmExeName}`
+    )
+    core.debug(`Checking for path: ${toolPath}`)
+
+    if (!fs.existsSync(toolPath)) {
       core.setFailed('Unable to find MASM.')
       return
     }
 
     // extract the folder location for the tool
-    const toolFolderPath = path.dirname(foundToolPath)
+    const toolFolderPath = path.dirname(toolPath)
 
     // set the outputs for the action to the folder path of MASM
     core.setOutput('masmPath', toolFolderPath)
